@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Working-age change in Danish kommuner, year by year</title>
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+<style>
+  :root {
+    color-scheme: light;
+    --ink: #191C1B; --muted: #5B6461; --line: #E3E8E6; --surface: #FFFFFF;
+    --panel: #F5F7F6; --accent: #0B6A55; --edge: #888888;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         color: var(--ink); background: var(--surface); }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 24px 20px 40px; }
+  header .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+  h1 { font-size: 1.6rem; line-height: 1.25; margin: 0 0 8px; }
+  h2 { font-size: 1.15rem; margin: 22px 0 4px; }
+  h3 { font-size: 1rem; margin: 0 0 6px; }
+  p { margin: 0 0 10px; max-width: 75ch; }
+  .muted { color: var(--muted); }
+  button, select { font: inherit; color: var(--ink); }
+  .controls { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center;
+              background: var(--panel); border-radius: 8px; padding: 12px 14px; margin-top: 14px;
+              position: sticky; top: 0; z-index: 5; }
+  .controls label { display: flex; gap: 6px; align-items: center; }
+  select { padding: 4px 6px; border: 1px solid #C7CFCC; border-radius: 6px; background: #fff; }
+  .step { display: flex; gap: 4px; }
+  .btn { border: 1px solid #C7CFCC; background: #fff; border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+  .btn:hover:not(:disabled) { border-color: var(--ink); }
+  .btn:disabled { opacity: .4; cursor: default; }
+  .seg { display: inline-flex; border: 1px solid #C7CFCC; border-radius: 6px; overflow: hidden; }
+  .seg button { border: 0; background: #fff; padding: 4px 12px; cursor: pointer; border-right: 1px solid #C7CFCC; }
+  .seg button:last-child { border-right: 0; }
+  .seg button[aria-checked="true"] { background: var(--ink); color: #fff; }
+  .grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+  @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+  figure { margin: 0; }
+  svg { display: block; width: 100%; height: auto; }
+  #map path { stroke: var(--edge); stroke-width: .5px; vector-effect: non-scaling-stroke; cursor: pointer; }
+  #map path.hl { stroke: var(--ink); stroke-width: 2px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 8px; font-size: 13px; }
+  .legend .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  .legend .zero { opacity: .45; }
+  .ramp { width: 100%; max-width: 460px; margin-top: 8px; font-size: 12px; }
+  .ramp .bar { height: 12px; border-radius: 3px; }
+  .ramp .ticks { position: relative; height: 18px; color: var(--muted); }
+  .ramp .ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; top: 2px; }
+  .ramp .ticks span::before { content: ""; position: absolute; left: 50%; top: -4px; height: 4px; border-left: 1px solid var(--muted); }
+  .axis text { fill: var(--muted); font-size: 11px; }
+  .axis path, .axis line { stroke: #B8C1BE; }
+  .gridline line { stroke: var(--line); }
+  .gridline path { display: none; }
+  .dot { stroke: #fff; stroke-width: 1px; }
+  .dot.hl { stroke: var(--ink); stroke-width: 2px; }
+  .dlabel { font-size: 11px; fill: var(--ink); pointer-events: none; }
+  #tip { position: fixed; pointer-events: none; background: #fff; border: 1px solid #C7CFCC; border-radius: 6px;
+         box-shadow: 0 2px 10px rgba(0,0,0,.12); padding: 8px 10px; font-size: 13px; line-height: 1.4;
+         display: none; z-index: 10; max-width: 280px; }
+  #tip b { display: block; margin-bottom: 2px; }
+  #tip table { border-collapse: collapse; }
+  #tip td { padding: 0 10px 0 0; }
+  #tip td.n { text-align: right; font-variant-numeric: tabular-nums; padding-right: 0; }
+  details { margin-top: 28px; }
+  summary { cursor: pointer; font-weight: 600; }
+  table.data { border-collapse: collapse; width: 100%; margin-top: 10px; font-size: 14px; }
+  table.data th, table.data td { padding: 4px 8px; border-bottom: 1px solid var(--line); text-align: left; }
+  table.data th { cursor: pointer; user-select: none; white-space: nowrap; }
+  table.data th[aria-sort]::after { content: " ↓"; }
+  table.data th[aria-sort="ascending"]::after { content: " ↑"; }
+  table.data td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  footer { margin-top: 32px; font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 12px; }
+  footer p { max-width: none; }
+  a { color: var(--accent); }
+  .err { color: #9B1C1C; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="top">
+      <h1 data-i18n="title"></h1>
+      <button class="btn" id="lang" type="button"></button>
+    </div>
+    <p data-i18n="intro"></p>
+  </header>
+
+  <section class="controls" aria-label="Controls">
+    <label><span data-i18n="from"></span> <select id="from"></select></label>
+    <label><span data-i18n="to"></span> <select id="to"></select></label>
+    <div class="step">
+      <button class="btn" id="prev" type="button">◀</button>
+      <button class="btn" id="next" type="button">▶</button>
+    </div>
+    <div class="seg" role="radiogroup" id="views"></div>
+  </section>
+
+  <h2 id="mapTitle"></h2>
+  <p class="muted" id="headline"></p>
+  <div class="grid">
+    <figure>
+      <svg id="map" role="img"></svg>
+      <div id="legend"></div>
+    </figure>
+    <figure>
+      <h3 id="scTitle"></h3>
+      <svg id="scatter" role="img"></svg>
+      <p class="muted" id="scNote" style="font-size:13px;margin-top:6px"></p>
+    </figure>
+  </div>
+
+  <details>
+    <summary data-i18n="tableToggle"></summary>
+    <table class="data" id="tbl"></table>
+  </details>
+
+  <footer>
+    <p id="method"></p>
+    <p id="credit"></p>
+  </footer>
+</div>
+<div id="tip" role="tooltip"></div>
+
+<script>
+const SMALL = 100; // changes within ±SMALL count as "flat", as in the notebooks
+
+const TYPES = [
+  { key: "dual",      color: "#1CD194", en: "Dual growth (Danes + foreigners)", da: "Dobbelt vækst (danskere + udlændinge)" },
+  { key: "gForeign",  color: "#0B6A55", en: "Growth driven by foreigners",      da: "Vækst drevet af udlændinge" },
+  { key: "gDanes",    color: "#B58A21", en: "Growth driven by Danes",           da: "Vækst drevet af danskere" },
+  { key: "sForeign",  color: "#36B0CC", en: "Stable because of foreigners",     da: "Stabil på grund af udlændinge" },
+  { key: "churn",     color: "#8E6BB8", en: "Stable: offsetting churn",         da: "Stabil: udlignende forskydninger" },
+  { key: "decline",   color: "#9E3D22", en: "Working-age population decline",   da: "Fald i befolkningen i erhvervsaktiv alder" },
+  { key: "dDespite",  color: "#F9D35A", en: "Decline despite foreign inflow",   da: "Fald trods tilstrømning af udlændinge" },
+  { key: "small",     color: "#A3AFAB", en: "Small change",                     da: "Lille ændring" },
+];
+const TYPE = Object.fromEntries(TYPES.map(t => [t.key, t]));
+
+function classify(T, D, F) {          // same rules, same order as classify() in the notebooks
+  const Tp = T > SMALL, Tn = T < -SMALL, Tf = !Tp && !Tn;
+  const Dp = D > SMALL, Dn = D < -SMALL, Fp = F > SMALL, Fn = F < -SMALL;
+  if (Tp && Dn && Fp) return "gForeign";
+  if (Tf && Dn && Fp) return "sForeign";
+  if (Tp && Dp && Fp) return "dual";
+  if (Tp && Dp && !Fp) return "gDanes";
+  if (Tn && Dn && !Fp) return "decline";
+  if (Tn && Dn && Fp) return "dDespite";
+  if (Tf && ((Dp && Fn) || (Dn && Fp))) return "churn";
+  return "small";
+}
+
+const STOPS = ["#6B3F02", "#F9D35A", "#CCD6D3", "#86D0E0", "#002C39"]; // notebook palette: loss -> 0 -> gain
+const ramp = d3.piecewise(d3.interpolateRgb, STOPS);
+
+const T = {
+  en: {
+    title: "Working-age population change in Danish kommuner, year by year",
+    intro: "How the population aged 18–66 changed in each kommune between any two years, split into Danish and foreign citizens. Figures are for the third quarter (1 July) of each year, from {first} to {last}, and update automatically each year from Statistics Denmark.",
+    from: "From", to: "To", other: "Dansk",
+    views: { typology: "Typology", total: "Total", danish: "Danes", foreign: "Foreign citizens" },
+    mapTitle: { typology: "Working-age dynamics", total: "Change in working-age population",
+                danish: "Change in working-age Danish citizens", foreign: "Net change in working-age foreign citizens" },
+    headline: "Nationally, the working-age population changed by {T}: {D} Danish citizens and {F} foreign citizens.",
+    scTitle: "{m} change vs. % foreign citizens ({to})",
+    scMeasure: { total: "Total", danish: "Danish citizens'", foreign: "Foreign citizens'" },
+    xLabel: "% foreign citizens among 18–66-year-olds ({to})",
+    yLabel: "change {from}–{to}",
+    scNote: "Each dot is a kommune, coloured by typology. Line: least-squares fit.",
+    tip: { total: "Total", danish: "Danes", foreign: "Foreign citizens", pct: "% foreign ({to})" },
+    tableToggle: "Show the figures as a table",
+    cols: ["Kommune", "Total", "Danes", "Foreign citizens", "% foreign", "Typology"],
+    method: "Working age = 18–66. Danish/foreign = citizenship. Typology uses the same rules as the original analysis: changes within ±{s} people count as stable. Colour scale: symmetric log, linear within ±500.",
+    credit: "© Fair og Fornuftig. Source: Statistics Denmark, StatBank <a href=\"https://www.statbank.dk/FOLK1D\">FOLK1D</a>. <a href=\"data/denmark_working_age_q3.csv\">Download the data (CSV)</a>. Original 2021–2025 analysis: <a href=\"index.html\">English</a> · <a href=\"forandring.html\">Dansk</a>. Licensed <a href=\"https://creativecommons.org/licenses/by-nc-sa/4.0/\">CC BY-NC-SA 4.0</a>.",
+    copenhagen: "Copenhagen", locale: "en-GB",
+  },
+  da: {
+    title: "Udviklingen i befolkningen i erhvervsaktiv alder i danske kommuner, år for år",
+    intro: "Hvordan befolkningen på 18–66 år har ændret sig i hver kommune mellem to vilkårlige år, opdelt på danske og udenlandske statsborgere. Tallene er for 3. kvartal (1. juli) hvert år fra {first} til {last} og opdateres automatisk hvert år fra Danmarks Statistik.",
+    from: "Fra", to: "Til", other: "English",
+    views: { typology: "Typologi", total: "Total", danish: "Danskere", foreign: "Udenlandske statsborgere" },
+    mapTitle: { typology: "Udvikling i erhvervsaktiv alder", total: "Ændring i befolkningen i erhvervsaktiv alder",
+                danish: "Ændring blandt danske statsborgere i erhvervsaktiv alder", foreign: "Nettoændring blandt udenlandske statsborgere i erhvervsaktiv alder" },
+    headline: "På landsplan ændrede befolkningen i erhvervsaktiv alder sig med {T}: {D} danske statsborgere og {F} udenlandske statsborgere.",
+    scTitle: "{m} ændring vs. andel udenlandske statsborgere ({to})",
+    scMeasure: { total: "Samlet", danish: "Danske statsborgeres", foreign: "Udenlandske statsborgeres" },
+    xLabel: "% udenlandske statsborgere blandt 18–66-årige ({to})",
+    yLabel: "ændring {from}–{to}",
+    scNote: "Hver prik er en kommune, farvet efter typologi. Linje: mindste kvadraters metode.",
+    tip: { total: "Total", danish: "Danskere", foreign: "Udenlandske statsborgere", pct: "% udenlandske ({to})" },
+    tableToggle: "Vis tallene som tabel",
+    cols: ["Kommune", "Total", "Danskere", "Udenlandske", "% udenlandske", "Typologi"],
+    method: "Erhvervsaktiv alder = 18–66 år. Dansk/udenlandsk = statsborgerskab. Typologien bruger samme regler som den oprindelige analyse: ændringer inden for ±{s} personer regnes som stabile. Farveskala: symmetrisk logaritmisk, lineær inden for ±500.",
+    credit: "© Fair og Fornuftig. Kilde: Danmarks Statistik, Statistikbanken <a href=\"https://www.statistikbanken.dk/FOLK1D\">FOLK1D</a>. <a href=\"data/denmark_working_age_q3.csv\">Hent data (CSV)</a>. Oprindelig analyse 2021–2025: <a href=\"forandring.html\">Dansk</a> · <a href=\"index.html\">English</a>. Licens <a href=\"https://creativecommons.org/licenses/by-nc-sa/4.0/\">CC BY-NC-SA 4.0</a>.",
+    copenhagen: "København", locale: "da-DK",
+  },
+};
+
+const fill = (s, o) => s.replace(/\{(\w+)\}/g, (_, k) => o[k] ?? "");
+let DATA, GEO, years, S = { from: 2021, to: null, view: "typology", lang: "en" };
+let sortCol = 1, sortAsc = false, hoverName = null;
+
+const tip = document.getElementById("tip");
+const $ = id => document.getElementById(id);
+const t = () => T[S.lang];
+const fmtSigned = n => new Intl.NumberFormat(t().locale, { signDisplay: "exceptZero" }).format(n);
+const fmtNum = n => new Intl.NumberFormat(t().locale).format(n);
+const fmtPct = n => new Intl.NumberFormat(t().locale, { maximumFractionDigits: 1, minimumFractionDigits: 1 }).format(n);
+const disp = name => name === "Copenhagen" ? t().copenhagen : name;
+
+function readHash() {
+  const h = new URLSearchParams(location.hash.slice(1));
+  const f = +h.get("from"), to = +h.get("to");
+  if (years.includes(f)) S.from = f;
+  if (years.includes(to)) S.to = to;
+  if (["typology", "total", "danish", "foreign"].includes(h.get("view"))) S.view = h.get("view");
+  if (["en", "da"].includes(h.get("lang"))) S.lang = h.get("lang");
+  else if (!h.get("lang") && (navigator.language || "").startsWith("da")) S.lang = "da";
+  if (!years.includes(S.from)) S.from = years[0];
+  if (!S.to || S.to <= S.from) S.to = years[years.length - 1];
+  if (S.from >= S.to) S.from = years[years.indexOf(S.to) - 1];
+}
+function writeHash() {
+  history.replaceState(null, "", `#from=${S.from}&to=${S.to}&view=${S.view}&lang=${S.lang}`);
+}
+
+function compute() {
+  const i0 = years.indexOf(S.from), i1 = years.indexOf(S.to);
+  return Object.entries(DATA.kommuner).map(([name, k]) => {
+    const D = k.danish[i1] - k.danish[i0], F = k.foreign[i1] - k.foreign[i0], Tt = D + F;
+    const tot1 = k.danish[i1] + k.foreign[i1];
+    return { name, total: Tt, danish: D, foreign: F, pct: tot1 ? 100 * k.foreign[i1] / tot1 : NaN,
+             type: classify(Tt, D, F) };
+  });
+}
+
+// ---------- static UI ----------
+function buildControls() {
+  const opt = (sel, list, val) => {
+    sel.innerHTML = list.map(y => `<option value="${y}"${y === val ? " selected" : ""}>${y}</option>`).join("");
+  };
+  opt($("from"), years.slice(0, -1), S.from);
+  opt($("to"), years.filter(y => y > S.from), S.to);
+  $("prev").disabled = S.from === years[0];
+  $("next").disabled = S.to === years[years.length - 1];
+  $("prev").setAttribute("aria-label", S.lang === "da" ? "Et år tilbage" : "One year earlier");
+  $("next").setAttribute("aria-label", S.lang === "da" ? "Et år frem" : "One year later");
+  $("views").innerHTML = ["typology", "total", "danish", "foreign"].map(v =>
+    `<button type="button" role="radio" data-v="${v}" aria-checked="${v === S.view}">${t().views[v]}</button>`).join("");
+}
+
+function render() {
+  const L = t();
+  document.documentElement.lang = S.lang;
+  document.querySelectorAll("[data-i18n]").forEach(el => {
+    el.textContent = fill(L[el.dataset.i18n], { first: years[0], last: years[years.length - 1] });
+  });
+  document.title = L.title;
+  $("lang").textContent = L.other;
+  buildControls();
+  writeHash();
+
+  const rows = compute();
+  const by = Object.fromEntries(rows.map(r => [r.name, r]));
+  const sum = k => d3.sum(rows, r => r[k]);
+  $("mapTitle").textContent = `${L.mapTitle[S.view]}, ${S.from}–${S.to}`;
+  $("headline").textContent = fill(L.headline, { T: fmtSigned(sum("total")), D: fmtSigned(sum("danish")), F: fmtSigned(sum("foreign")) });
+  $("method").textContent = fill(L.method, { s: SMALL });
+  $("credit").innerHTML = L.credit;
+
+  drawMap(rows, by);
+  drawScatter(rows);
+  drawTable(rows);
+}
+
+// ---------- map ----------
+let mapPaths;
+function drawMap(rows, by) {
+  const svg = d3.select("#map");
+  const W = 600, H = 560;
+  svg.attr("viewBox", `0 0 ${W} ${H}`);
+  if (!mapPaths) {
+    const proj = d3.geoIdentity().reflectY(true).fitExtent([[4, 4], [W - 4, H - 4]], GEO);
+    const path = d3.geoPath(proj);
+    mapPaths = svg.append("g").selectAll("path").data(GEO.features).join("path")
+      .attr("d", path)
+      .on("pointerenter", (e, f) => hover(f.properties.name, e))
+      .on("pointermove", e => moveTip(e))
+      .on("pointerleave", () => hover(null));
+  }
+  let color;
+  if (S.view === "typology") {
+    color = r => TYPE[r.type].color;
+  } else {
+    const b = d3.max(rows, r => Math.abs(r[S.view])) || 1;
+    const sc = d3.scaleSymlog().constant(500).domain([-b, 0, b]).range([0, 0.5, 1]).clamp(true);
+    color = r => ramp(sc(r[S.view]));
+    drawRamp(sc, b);
+  }
+  mapPaths.attr("fill", f => by[f.properties.name] ? color(by[f.properties.name]) : "#f0f0f0");
+  svg.attr("aria-label", `${t().mapTitle[S.view]}, ${S.from}–${S.to}`);
+  if (S.view === "typology") drawTypeLegend(rows);
+}
+
+function drawTypeLegend(rows) {
+  const counts = d3.rollup(rows, v => v.length, r => r.type);
+  $("legend").className = "legend";
+  $("legend").innerHTML = TYPES.map(ty => {
+    const n = counts.get(ty.key) || 0;
+    return `<span class="${n ? "" : "zero"}"><span class="sw" style="background:${ty.color}"></span>${ty[S.lang]} (${n})</span>`;
+  }).join("");
+}
+
+function drawRamp(sc, b) {
+  const grad = d3.range(0, 1.0001, 0.05).map(x => `${ramp(x)} ${x * 100}%`).join(",");
+  // keep ticks at least 11% of the bar apart so labels never collide
+  const cands = [500, 1000, 2000, 5000, 10000, 20000, 50000];
+  const ticks = [];
+  let last = sc(0);
+  for (const v of cands) {
+    if (sc(v) - last >= 0.11 && sc(b) - sc(v) >= 0.11) { ticks.push(v); last = sc(v); }
+  }
+  const vals = [-b, ...ticks.slice().reverse().map(v => -v), 0, ...ticks, b];
+  const round = v => Math.abs(v) >= 1000 ? Math.round(v / 100) * 100 : Math.round(v);
+  const shift = v => v === -b ? "translateX(0)" : v === b ? "translateX(-100%)" : "";
+  $("legend").className = "ramp";
+  $("legend").innerHTML = `<div class="bar" style="background:linear-gradient(to right,${grad})"></div>
+    <div class="ticks">${vals.map(v => `<span style="left:${sc(v) * 100}%;${shift(v) ? `transform:${shift(v)}` : ""}">${fmtSigned(round(v))}</span>`).join("")}</div>`;
+}
+
+// ---------- scatter ----------
+function drawScatter(rows) {
+  const L = t(), yKey = S.view === "typology" ? "total" : S.view;
+  $("scTitle").textContent = fill(L.scTitle, { m: L.scMeasure[yKey], to: S.to });
+  $("scNote").textContent = L.scNote;
+  const W = 560, H = 430, m = { t: 26, r: 14, b: 44, l: 60 };
+  const svg = d3.select("#scatter").attr("viewBox", `0 0 ${W} ${H}`);
+  svg.selectAll("*").remove();
+  const pts = rows.filter(r => isFinite(r.pct));
+  const x = d3.scaleLinear().domain([0, Math.ceil(d3.max(pts, r => r.pct) / 5) * 5]).range([m.l, W - m.r]);
+  const ext = d3.extent(pts, r => r[yKey]);
+  const y = d3.scaleLinear().domain([Math.min(0, ext[0]), Math.max(0, ext[1])]).nice().range([H - m.b, m.t]);
+
+  svg.append("g").attr("class", "gridline").attr("transform", `translate(${m.l},0)`)
+    .call(d3.axisLeft(y).ticks(6).tickSize(-(W - m.l - m.r)).tickFormat(""));
+  svg.append("g").attr("class", "axis").attr("transform", `translate(0,${H - m.b})`)
+    .call(d3.axisBottom(x).ticks(8).tickFormat(d => d + "%"));
+  svg.append("g").attr("class", "axis").attr("transform", `translate(${m.l},0)`)
+    .call(d3.axisLeft(y).ticks(6).tickFormat(d => fmtNum(d)));
+  svg.append("line").attr("x1", m.l).attr("x2", W - m.r).attr("y1", y(0)).attr("y2", y(0)).attr("stroke", "#888").attr("stroke-width", 1);
+  svg.append("text").attr("class", "axis").attr("x", (m.l + W - m.r) / 2).attr("y", H - 8).attr("text-anchor", "middle")
+    .attr("fill", "#5B6461").attr("font-size", 12).text(fill(L.xLabel, { to: S.to }));
+  svg.append("text").attr("x", m.l).attr("y", 14).attr("fill", "#5B6461").attr("font-size", 12)
+    .text(fill(L.yLabel, { from: S.from, to: S.to }));
+
+  // least-squares trend + R²
+  const xs = pts.map(r => r.pct), ys = pts.map(r => r[yKey]);
+  const mx = d3.mean(xs), my = d3.mean(ys);
+  const sxx = d3.sum(xs, v => (v - mx) ** 2), sxy = d3.sum(xs.map((v, i) => (v - mx) * (ys[i] - my)));
+  const slope = sxx ? sxy / sxx : 0, icpt = my - slope * mx;
+  const ssr = d3.sum(xs.map((v, i) => (ys[i] - (slope * v + icpt)) ** 2)), sst = d3.sum(ys, v => (v - my) ** 2);
+  const r2 = sst ? 1 - ssr / sst : 0;
+  const [x0, x1] = d3.extent(xs);
+  svg.append("line").attr("x1", x(x0)).attr("x2", x(x1)).attr("y1", y(slope * x0 + icpt)).attr("y2", y(slope * x1 + icpt))
+    .attr("stroke", "#222").attr("stroke-width", 1.5).attr("opacity", .8);
+  svg.append("text").attr("x", W - m.r).attr("y", 14).attr("text-anchor", "end").attr("fill", "#5B6461").attr("font-size", 12)
+    .text(`y = ${slope.toFixed(1)}x ${icpt < 0 ? "−" : "+"} ${Math.abs(icpt).toFixed(0)}   R² = ${r2.toFixed(2)}`);
+
+  const g = svg.append("g");
+  g.selectAll("circle.dot").data(pts, d => d.name).join("circle").attr("class", "dot")
+    .attr("data-name", d => d.name).attr("cx", d => x(d.pct)).attr("cy", d => y(d[yKey])).attr("r", 5)
+    .attr("fill", d => TYPE[d.type].color);
+  // larger invisible hit targets
+  g.selectAll("circle.hit").data(pts).join("circle").attr("class", "hit")
+    .attr("cx", d => x(d.pct)).attr("cy", d => y(d[yKey])).attr("r", 10).attr("fill", "transparent")
+    .on("pointerenter", (e, d) => hover(d.name, e)).on("pointermove", e => moveTip(e)).on("pointerleave", () => hover(null));
+  // selective direct labels: the three largest absolute changes
+  const top = pts.slice().sort((a, b) => Math.abs(b[yKey]) - Math.abs(a[yKey])).slice(0, 3);
+  g.selectAll("text.dlabel").data(top).join("text").attr("class", "dlabel")
+    .attr("x", d => x(d.pct) + (x(d.pct) > W - 120 ? -8 : 8)).attr("y", d => y(d[yKey]) + 4)
+    .attr("text-anchor", d => x(d.pct) > W - 120 ? "end" : "start").text(d => disp(d.name));
+}
+
+// ---------- hover + tooltip ----------
+function hover(name, e) {
+  hoverName = name;
+  d3.selectAll("#map path").classed("hl", f => f.properties.name === name).filter(f => f.properties.name === name).raise();
+  d3.selectAll("#scatter circle.dot").classed("hl", d => d.name === name).filter(d => d.name === name).raise();
+  if (!name) { tip.style.display = "none"; return; }
+  const r = compute().find(r => r.name === name);
+  if (!r) return;
+  const L = t();
+  tip.innerHTML = `<b>${disp(name)}</b><span class="muted">${S.from}–${S.to}</span>
+    <table>
+      <tr><td>${L.tip.total}</td><td class="n">${fmtSigned(r.total)}</td></tr>
+      <tr><td>${L.tip.danish}</td><td class="n">${fmtSigned(r.danish)}</td></tr>
+      <tr><td>${L.tip.foreign}</td><td class="n">${fmtSigned(r.foreign)}</td></tr>
+      <tr><td>${fill(L.tip.pct, { to: S.to })}</td><td class="n">${fmtPct(r.pct)}%</td></tr>
+    </table>
+    <div style="margin-top:4px"><span class="sw" style="display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;background:${TYPE[r.type].color}"></span>${TYPE[r.type][S.lang]}</div>`;
+  tip.style.display = "block";
+  if (e) moveTip(e);
+}
+function moveTip(e) {
+  const pad = 14, w = tip.offsetWidth, h = tip.offsetHeight;
+  let left = e.clientX + pad, top = e.clientY + pad;
+  if (left + w > innerWidth - 8) left = e.clientX - w - pad;
+  if (top + h > innerHeight - 8) top = e.clientY - h - pad;
+  tip.style.left = left + "px"; tip.style.top = top + "px";
+}
+
+// ---------- table ----------
+function drawTable(rows) {
+  const L = t();
+  const keys = ["name", "total", "danish", "foreign", "pct", "type"];
+  const k = keys[sortCol];
+  const sorted = rows.slice().sort((a, b) => {
+    const va = k === "name" ? disp(a.name) : k === "type" ? TYPE[a.type][S.lang] : a[k];
+    const vb = k === "name" ? disp(b.name) : k === "type" ? TYPE[b.type][S.lang] : b[k];
+    const c = typeof va === "string" ? va.localeCompare(vb, L.locale) : va - vb;
+    return sortAsc ? c : -c;
+  });
+  $("tbl").innerHTML = `<thead><tr>${L.cols.map((c, i) =>
+      `<th data-i="${i}"${i === sortCol ? ` aria-sort="${sortAsc ? "ascending" : "descending"}"` : ""}>${c}</th>`).join("")}</tr></thead>
+    <tbody>${sorted.map(r => `<tr><td>${disp(r.name)}</td><td class="n">${fmtSigned(r.total)}</td><td class="n">${fmtSigned(r.danish)}</td>
+      <td class="n">${fmtSigned(r.foreign)}</td><td class="n">${fmtPct(r.pct)}</td><td>${TYPE[r.type][S.lang]}</td></tr>`).join("")}</tbody>`;
+}
+
+// ---------- events ----------
+function setPeriod(from, to) {
+  S.from = from; S.to = to;
+  if (S.to <= S.from) S.to = years[Math.min(years.indexOf(S.from) + 1, years.length - 1)];
+  render();
+}
+$("from").addEventListener("change", e => setPeriod(+e.target.value, S.to));
+$("to").addEventListener("change", e => setPeriod(S.from, +e.target.value));
+$("prev").addEventListener("click", () => { if (S.from > years[0]) setPeriod(S.from - 1, S.to - 1); });
+$("next").addEventListener("click", () => { if (S.to < years[years.length - 1]) setPeriod(S.from + 1, S.to + 1); });
+$("views").addEventListener("click", e => { const v = e.target.dataset.v; if (v) { S.view = v; render(); } });
+$("lang").addEventListener("click", () => { S.lang = S.lang === "en" ? "da" : "en"; render(); });
+$("tbl").addEventListener("click", e => {
+  const i = e.target.closest("th")?.dataset.i;
+  if (i === undefined) return;
+  if (+i === sortCol) sortAsc = !sortAsc; else { sortCol = +i; sortAsc = +i === 0 || +i === 5; }
+  drawTable(compute());
+});
+document.addEventListener("keydown", e => {
+  if (e.target.closest("select, input, textarea")) return;
+  if (e.key === "ArrowLeft") $("prev").click();
+  if (e.key === "ArrowRight") $("next").click();
+});
+
+Promise.all([d3.json("data/denmark_q3.json"), d3.json("data/kommuner.geojson")]).then(([data, geo]) => {
+  DATA = data; GEO = geo; years = data.years;
+  readHash();
+  render();
+}).catch(err => {
+  document.querySelector(".wrap").insertAdjacentHTML("beforeend",
+    `<p class="err">Could not load data (${err.message}). If you opened this file directly, serve the folder instead, e.g. <code>python -m http.server</code>.</p>`);
+});
+</script>
+</body>
+</html>

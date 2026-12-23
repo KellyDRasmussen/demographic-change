@@ -1,0 +1,59 @@
+# Refreshes data/ from Statistics Denmark (StatBank FOLK1D) so explorer.html
+# gains each new year automatically.
+#
+# Q3 figures (population on 1 July) are published around mid-August. The job
+# runs on 1 September, with 1 October as a fallback in case publication slips.
+# It only commits when the data actually changed, so the second run is
+# normally a no-op. It can also be started by hand from the Actions tab.
+name: Annual data update
+
+on:
+  schedule:
+    - cron: "0 6 1 9,10 *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: annual-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fetch latest figures from StatBank
+        run: python scripts/update_statbank.py
+
+      - name: Commit and push if the data changed
+        id: commit
+        run: |
+          if git diff --quiet -- data/; then
+            echo "No new data."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          latest=$(python -c "import json;print(json.load(open('data/denmark_q3.json',encoding='utf-8'))['years'][-1])")
+          git config user.name "github-actions[bot]"
+          git config user.email "41898783+github-actions[bot]@users.noreply.github.com"
+          git add data/
+          git commit -m "Update StatBank data (through ${latest} Q3)"
+          git push
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      # Pushes made with GITHUB_TOKEN may not trigger a Pages rebuild on their
+      # own, so ask for one explicitly. Harmless if Pages already rebuilt.
+      - name: Request GitHub Pages rebuild
+        if: steps.commit.outputs.changed == 'true'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/${{ github.repository }}/pages/builds"
