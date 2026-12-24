@@ -76,4 +76,4 @@ Det meste af debatten om udenlandske borgere i Danmark handler om København. De
 
 ---
 
-[*Fair og Fornuftig*](https://www.fairogfornuftig.dk/) · Licensed under [Creative Commons BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/): you are welcome to share and adapt this work for non-commercial purposes, with credit, under the same licence.
+© Kelly Rasmussen. Made for [*Fair og Fornuftig*](https://www.fairogfornuftig.dk/). Licensed under [Creative Commons BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/): you are welcome to share and adapt this work for non-commercial purposes, with credit, under the same licence.
