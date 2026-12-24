@@ -2,6 +2,8 @@
 
 *[På dansk længere nede](#på-dansk)*
 
+Analysis by Kelly Rasmussen for [Fair og Fornuftig](https://www.fairogfornuftig.dk/).
+
 Most of the talk about foreign residents in Denmark is about Copenhagen. This project looks at the whole country, kommune by kommune, and asks a practical question: **in each place, is the working-age population growing or shrinking, and who is making the difference, Danish citizens or foreign citizens?**
 
 The headline figure for Denmark hides a lot. An ageing population can mask what is happening among people of working age, and the national average smooths over the very different stories of places like Ishøj, Tønder and Aarhus. So we focus on people aged **18 to 66** and look at each of the 98 kommuner, plus Christiansø, on its own.
@@ -61,6 +63,8 @@ All figures come from **Statistics Denmark** (Danmarks Statistik), table [FOLK1D
 ---
 
 ## På dansk
+
+Analyse af Kelly Rasmussen for [Fair og Fornuftig](https://www.fairogfornuftig.dk/).
 
 Det meste af debatten om udenlandske borgere i Danmark handler om København. Dette projekt ser på hele landet, kommune for kommune, og spørger: **vokser eller falder befolkningen i den erhvervsaktive alder (18–66 år), og er det danske eller udenlandske statsborgere, der gør forskellen?**
 
